@@ -107,7 +107,7 @@ if defined MISSING goto :fail
 
 rem ---- 3. tell Firefox about it ----
 echo [3/3] Registering with your browsers ...
-powershell -NoProfile -Command "$m = [ordered]@{ name=$env:HOST_NAME; description='Reynard native host'; path=(Join-Path $env:RF_DIR 'reynard.exe'); type='stdio'; allowed_extensions=@($env:EXT_ID) }; $out = Join-Path $env:RF_DIR ($env:HOST_NAME + '.json'); [IO.File]::WriteAllText($out, ($m | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))"
+powershell -NoProfile -Command "$m = [ordered]@{ name=$env:HOST_NAME; description='Reynard native host'; path=(Join-Path $env:RF_DIR 'reynard.exe'); type='stdio'; allowed_extensions=@($env:EXT_ID, 'yarn@yile-yamakoira') }; $out = Join-Path $env:RF_DIR ($env:HOST_NAME + '.json'); [IO.File]::WriteAllText($out, ($m | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))"
 if errorlevel 1 goto :fail
 reg add "HKCU\Software\Mozilla\NativeMessagingHosts\%HOST_NAME%" /ve /t REG_SZ /d "%RF_DIR%\%HOST_NAME%.json" /f >nul
 if errorlevel 1 goto :fail
