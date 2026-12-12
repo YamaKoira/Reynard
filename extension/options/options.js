@@ -307,7 +307,8 @@ function fillYile(on, path) {
   const box = $("#use-yile");
   box.checked = !!on;
   box.disabled = !path && !on;
-  $("#yile-note").textContent = path ? "" : "(Yile isn't installed)";
+  // undefined: a core from before this setting existed, which can't tell (and ignores the setting).
+  $("#yile-note").textContent = path === undefined ? "(the core is too old for this (update it))" : path ? "" : "(Yile isn't installed)";
   $("#yile-note").title = path || "";
 }
 

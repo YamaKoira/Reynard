@@ -218,7 +218,11 @@ async function loadStatus() {
     const reply = await send({ type: "status" });
     if (!reply || !reply.ok) throw new Error((reply && reply.error) || "no answer");
     $("#dot").className = "dot ok";
-    $("#st-reynard").textContent = "Ready, v" + reply.version + (reply.build ? ` (${reply.build})` : "");
+    $("#st-reynard").replaceChildren("Ready, v" + reply.version + (reply.build ? ` (${reply.build})` : ""));
+    // An add-on newer than the core: things the add-on asks for may be missing (install the new core).
+    if (cmpVersion(reply.version, browser.runtime.getManifest().version) < 0) {
+      $("#st-reynard").append(el("span", { class: "tag old", title: "Install the core that goes with this add-on (make-release, then install-local.bat or ./install.sh)." }, "older than the add-on"));
+    }
     $("#st-settings").textContent = reply.settings_path;
     renderYile(reply.yile, reply.use_yile);
     installed = reply.ytdlp;
@@ -236,7 +240,11 @@ async function loadStatus() {
 // Whether "Folder" uses Yile (switch in Settings > General).
 function renderYile(path, used) {
   const box = $("#st-yile");
-  if (!path) {
+  if (path === undefined) {
+    // A core from before 0.8.6 doesn't answer about Yile at all.
+    box.textContent = "the core is too old for this (update it)";
+    box.className = "v muted";
+  } else if (!path) {
     box.textContent = "not installed";
     box.className = "v muted";
   } else {
