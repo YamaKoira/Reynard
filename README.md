@@ -96,14 +96,17 @@ Reynard picks the address in this order: the link, then the media source, then t
 
 ### The popup (click the fox)
 
-- **Downloads**: every download with its site, a badge for what it was (`VIDEO`, `AUDIO` or `GIF`), link, folder and progress. *Cancel* stops a running download (yt-dlp and ffmpeg together). *Open* opens a finished file, *Folder* shows it in Explorer, and *Clear Downloads* forgets finished ones.
-- **Status**: the add-on's version, whether the core (`reynard.exe`) is reachable with its version and build type (release or dev), your yt-dlp version (tagged *outdated* when a newer one exists) with an *Update yt-dlp* button, and where your settings file is.
+- **Downloads**: every download with its site, a badge for what it was (`VIDEO`, `AUDIO` or `GIF`), link, folder and progress. *Cancel* stops a running download (yt-dlp and ffmpeg together). *Open* opens a finished file, *Folder* shows it in Explorer (or in [Yile](https://github.com/YamaKoira/Yile), see below), and *Clear Downloads* forgets finished ones.
+- **Status**: the add-on's version (and whether it's the dev copy), whether the core (`reynard.exe`) is reachable with its version and build type (release or dev), your yt-dlp version (tagged *outdated* when a newer one exists) with an *Update yt-dlp* button, whether Yile is installed and used, and where your settings file is.
+
+The popup keeps one size whatever tab is open or whatever is still loading, so buttons don't move under the pointer.
 - **Settings**: opens the settings page in its own tab.
 
 ### The settings page
 
 - **General**: the default download folder (with a *Browse* button), the default flags, the *Download as* options (audio format; GIF frames per second, width, and whether to keep the video), *File names* (include the video ID, and rename a file if its name is already taken), and under *Advanced* the yt-dlp program, the ffmpeg folder and the file name template.
 - **Sites**: one rule per site. A rule has *patterns*, a *folder*, its own *flags* and a *Video ID* choice (follow the general setting, include the ID, or leave it out). The first rule that matches a link wins, so order matters; use the arrows to reorder.
+- **Folder button** (General): *Show it in Yile*. With [Yile](https://github.com/YamaKoira/Yile) installed, *Folder* opens the download in a new tab of the Yile you have open (or a new Yile window), with the file selected. Off by default; greyed out when Yile isn't installed. Yile is found through its installer's registration (or `%ProgramFiles%\Yile`; on Linux `yile` on the PATH or in `~/.local/bin`).
 - **Try a link**: paste a link to see which rule it would use, with the final folder and flags. It reflects your unsaved edits too.
 
 Flags are switches and dropdowns:
@@ -138,6 +141,7 @@ audio_format = "mp3"           # Download as audio: mp3, m4a, opus, flac, or bes
 gif_fps = 15                     # Download as GIF: frames per second
 gif_width = 480                  # ... width in pixels, 0 = the video's own size (never scaled up)
 gif_keep_video = false           # ... keep the downloaded video next to the GIF
+use_yile = false                 # true = "Folder" shows the file in Yile, when it's installed
 
 # The first matching rule wins.
 [[site]]

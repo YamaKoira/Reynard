@@ -68,13 +68,15 @@ fn handle(msg: &Value) -> Value {
         },
         Some("clear") => json!({"ok": true, "removed": jobs::clear_finished()}),
         Some("open") => shell_action(msg, "open", shell::open),
-        Some("reveal") => shell_action(msg, "reveal", shell::reveal),
+        Some("reveal") => shell_action(msg, "reveal", reveal),
         Some("status") => json!({
             "ok": true,
             "version": env!("CARGO_PKG_VERSION"),
             "build": if crate::DEV_BUILD { "dev" } else { "release" },
             "ytdlp": tools::ytdlp_version(),
             "settings_path": paths::settings_path().to_string_lossy(),
+            "yile": crate::yile::find().map(|p| p.to_string_lossy().into_owned()),
+            "use_yile": Settings::load().map(|s| s.general.use_yile).unwrap_or(false),
         }),
         Some("update_ytdlp") => match tools::update_ytdlp() {
             Ok(output) => json!({"ok": true, "output": output}),
@@ -86,6 +88,7 @@ fn handle(msg: &Value) -> Value {
                 "settings": s,
                 "path": paths::settings_path().to_string_lossy(),
                 "downloads": paths::default_download_dir(),
+                "yile": crate::yile::find().map(|p| p.to_string_lossy().into_owned()),
             }),
             Err(e) => json!({"ok": false, "error": format!("settings.toml: {e}")}),
         },
@@ -166,6 +169,15 @@ fn finished_file(id: u32) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// "Folder": in Yile when that's switched on and Yile is installed, otherwise Explorer / the file manager.
+fn reveal(path: &Path) -> io::Result<()> {
+    let wanted = Settings::load().map(|s| s.general.use_yile).unwrap_or(false);
+    match crate::yile::find().filter(|_| wanted) {
+        Some(yile) => shell::show_in_yile(&yile, path),
+        None => shell::reveal(path),
+    }
+}
+
 /// Open / reveal a finished download. Every attempt is written to data\reynard.log,
 /// so "nothing happened" can be traced.
 fn shell_action(msg: &Value, name: &str, action: fn(&Path) -> io::Result<()>) -> Value {
@@ -200,6 +212,9 @@ fn keep_unsent_keys(incoming: &Value, new: &mut Settings) {
     }
     if general.get("rename_existing").is_none() {
         new.general.rename_existing = current.general.rename_existing;
+    }
+    if general.get("use_yile").is_none() {
+        new.general.use_yile = current.general.use_yile;
     }
     if current.site.len() == new.site.len() {
         let sent = incoming["site"].as_array().cloned().unwrap_or_default();

@@ -45,6 +45,11 @@ fn launch(mut cmd: Command) -> io::Result<()> {
     Ok(())
 }
 
+/// "Folder" in Yile instead (`yile --tab <path>`): a file is selected in its folder.
+pub fn show_in_yile(yile: &Path, path: &Path) -> io::Result<()> {
+    launch(crate::yile::command(yile, path))
+}
+
 #[cfg(windows)]
 pub fn open(path: &Path) -> io::Result<()> {
     // Explorer opens a file with whatever program is associated with it.

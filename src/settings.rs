@@ -24,6 +24,8 @@ pub struct General {
     pub gif_fps: u32,
     pub gif_width: u32,
     pub gif_keep_video: bool,
+    /// "Folder" shows the file in Yile (when it's installed) instead of Explorer / the file manager.
+    pub use_yile: bool,
 }
 
 /// The stock file name template, with and without the video ID.
@@ -46,6 +48,7 @@ impl Default for General {
             gif_fps: 15,
             gif_width: 480,
             gif_keep_video: false,
+            use_yile: false,
         }
     }
 }
@@ -241,6 +244,9 @@ pub fn apply(current: &str, new: &Settings) -> Result<String, String> {
     }
     if general.contains_key("rename_existing") || g.rename_existing != d.rename_existing {
         set_bool(general, "rename_existing", g.rename_existing);
+    }
+    if general.contains_key("use_yile") || g.use_yile != d.use_yile {
+        set_bool(general, "use_yile", g.use_yile);
     }
     // The "Download as" keys are only written when they are already in the file or
     // differ from the default, so saving never adds lines you didn't ask for.

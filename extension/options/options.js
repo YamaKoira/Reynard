@@ -243,6 +243,7 @@ function collect() {
       output_template: $("#output-template").value.trim(),
       include_id: $("#include-id").checked,
       rename_existing: $("#rename-existing").checked,
+      use_yile: $("#use-yile").checked,
       audio_format: $("#audio-format").value,
       gif_fps: Number.parseInt($("#gif-fps").value, 10),
       gif_width: Number.parseInt($("#gif-width").value, 10),
@@ -300,6 +301,16 @@ window.addEventListener("beforeunload", (e) => {
   if (updateDirty()) e.preventDefault();
 });
 
+// Yile (a file manager) for the Folder button: offered when it's installed. Ticked without Yile, it can still be
+// unticked; the core falls back to the system's file manager anyway.
+function fillYile(on, path) {
+  const box = $("#use-yile");
+  box.checked = !!on;
+  box.disabled = !path && !on;
+  $("#yile-note").textContent = path ? "" : "(Yile isn't installed)";
+  $("#yile-note").title = path || "";
+}
+
 function fill(settings) {
   const g = settings.general;
   $("#default-dir").value = g.default_dir || "";
@@ -323,6 +334,7 @@ async function load() {
     const reply = await send({ type: "get_settings" });
     if (!reply || !reply.ok) throw new Error((reply && reply.error) || "no answer");
     fill(reply.settings);
+    fillYile(reply.settings.general.use_yile, reply.yile);
     $("#path").textContent = reply.path;
     $("#banner").hidden = true;
     baseline = JSON.stringify(collect());

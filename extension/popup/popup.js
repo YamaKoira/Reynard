@@ -211,7 +211,7 @@ async function checkLatest(force) {
 
 async function loadStatus() {
   // the add-on knows its own version without asking anyone
-  $("#st-addon").textContent = "v" + browser.runtime.getManifest().version;
+  $("#st-addon").textContent = "v" + browser.runtime.getManifest().version + (REYNARD_LABEL.includes("(dev)") ? " (dev)" : "");
   $("#st-reynard").textContent = "checking...";
   $("#dot").className = "dot";
   try {
@@ -220,6 +220,7 @@ async function loadStatus() {
     $("#dot").className = "dot ok";
     $("#st-reynard").textContent = "Ready, v" + reply.version + (reply.build ? ` (${reply.build})` : "");
     $("#st-settings").textContent = reply.settings_path;
+    renderYile(reply.yile, reply.use_yile);
     installed = reply.ytdlp;
     renderYtdlp();
     await checkLatest(false);
@@ -227,7 +228,21 @@ async function loadStatus() {
     $("#dot").className = "dot bad";
     $("#st-reynard").textContent = "Can't reach Reynard";
     $("#st-ytdlp").textContent = "-";
+    $("#st-yile").textContent = "-";
     flash(err.message);
+  }
+}
+
+// Whether "Folder" uses Yile (switch in Settings > General).
+function renderYile(path, used) {
+  const box = $("#st-yile");
+  if (!path) {
+    box.textContent = "not installed";
+    box.className = "v muted";
+  } else {
+    box.textContent = used ? "used for Folder" : "installed (off in Settings)";
+    box.className = "v" + (used ? "" : " muted");
+    box.title = path;
   }
 }
 

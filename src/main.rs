@@ -9,6 +9,7 @@ mod paths;
 mod settings;
 mod shell;
 mod tools;
+mod yile;
 
 use modes::Mode;
 use settings::Settings;
