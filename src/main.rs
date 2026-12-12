@@ -46,8 +46,8 @@ fn is_host_launch(args: &[String]) -> bool {
     args.iter().any(|a| a == EXTENSION_ID || a == YARN_ID || a.starts_with("chrome-extension://"))
 }
 
-/// Yarn (Yile's Firefox add-on) may start us too, only to read the download list ("ping", "jobs") for its own
-/// popup. The installer lists it in allowed_extensions; everything else it asks is refused (see host::run).
+/// Yarn (Yile's Firefox add-on) may start us too, to list our downloads in its popup and open, show (in Yile),
+/// cancel or clear them. The installer lists it in allowed_extensions; anything else it asks is refused (host::run).
 const YARN_ID: &str = "yarn@yile-yamakoira";
 
 fn started_by_yarn(args: &[String]) -> bool {
