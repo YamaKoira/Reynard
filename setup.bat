@@ -44,7 +44,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-chrome-extension.
 if errorlevel 1 goto :fail
 
 echo == Registering the dev host with Firefox ==
-powershell -NoProfile -Command "$exe = (Resolve-Path 'dist-dev\reynard.exe').Path; $m = [ordered]@{ name=$env:DEV_HOST; description='Reynard native host (dev)'; path=$exe; type='stdio'; allowed_extensions=@($env:DEV_EXT_ID) }; $out = Join-Path $PWD ('dist-dev\' + $env:DEV_HOST + '.json'); [IO.File]::WriteAllText($out, ($m | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))"
+powershell -NoProfile -Command "$exe = (Resolve-Path 'dist-dev\reynard.exe').Path; $m = [ordered]@{ name=$env:DEV_HOST; description='Reynard native host (dev)'; path=$exe; type='stdio'; allowed_extensions=@($env:DEV_EXT_ID, 'yarn-dev@yile-yamakoira') }; $out = Join-Path $PWD ('dist-dev\' + $env:DEV_HOST + '.json'); [IO.File]::WriteAllText($out, ($m | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))"
 if errorlevel 1 goto :fail
 reg add "HKCU\Software\Mozilla\NativeMessagingHosts\%DEV_HOST%" /ve /t REG_SZ /d "%~dp0dist-dev\%DEV_HOST%.json" /f >nul
 if errorlevel 1 goto :fail

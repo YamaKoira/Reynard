@@ -1,6 +1,6 @@
 [package]
 name = "reynard"
-version = "0.8.9"
+version = "0.8.11"
 edition = "2021"
 
 [dependencies]

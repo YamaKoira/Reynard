@@ -110,6 +110,18 @@ function startFailed(message) {
   schedule(ERROR_SECONDS * 1000);
 }
 
+// Yarn (Yile's add-on) lists our downloads too: tell it one started, so its icon turns orange at once instead of at
+// its next look. Nothing happens if Yarn isn't installed.
+const YARN_IDS = ["yarn@yile-yamakoira", "yarn-dev@yile-yamakoira"];
+function pokeYarn() {
+  for (const id of YARN_IDS) {
+    try {
+      const sent = browser.runtime.sendMessage(id, { type: "started" });
+      if (sent && sent.catch) sent.catch(() => {});
+    } catch (_) {}
+  }
+}
+
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const kind = KIND_OF[info.menuItemId];
   if (!kind) return; // not one of ours (or the "Reynard" parent)
@@ -123,6 +135,7 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
     const what = reply.kind || "video";
     console.log(`[Reynard] ${what} download #${reply.id} started -> ${reply.dir}`);
     schedule(0); // update the icon right away
+    pokeYarn();
   } catch (err) {
     startFailed("could not reach Reynard: " + err.message);
   }

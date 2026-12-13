@@ -47,7 +47,7 @@ echo "== Creating the dev add-on for Chrome =="
 tools/make-chrome-extension.sh dist-dev/extension-chrome dev
 
 echo "== Registering the dev host with Firefox and the Chrome family =="
-write_host_manifest "$DEV_HOST" "Reynard native host (dev)" "$PWD/dist-dev/reynard" "$DEV_EXT_ID"
+write_host_manifest "$DEV_HOST" "Reynard native host (dev)" "$PWD/dist-dev/reynard" "$DEV_EXT_ID" "yarn-dev@yile-yamakoira"
 load_chrome_ids
 write_chrome_hosts "$DEV_HOST" "Reynard native host (dev)" "$PWD/dist-dev/reynard" "$DEV_ID"
 

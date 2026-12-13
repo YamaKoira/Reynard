@@ -56,19 +56,22 @@ fetch_ytdlp() {
     chmod +x "$1.part" && mv -f "$1.part" "$1"
 }
 
-# write_host_manifest NAME DESCRIPTION EXE_PATH EXTENSION_ID
+# write_host_manifest NAME DESCRIPTION EXE_PATH EXTENSION_ID [MORE_EXTENSION_IDS...]
 # Tells Firefox where the native host is: one small .json file, no admin rights.
 write_host_manifest() {
-    local dir="$HOME/.mozilla/native-messaging-hosts" exe
+    local dir="$HOME/.mozilla/native-messaging-hosts" exe name="$1" desc="$2" ids x
     mkdir -p "$dir"
     exe=$(printf '%s' "$3" | sed 's/\\/\\\\/g; s/"/\\"/g')
-    cat > "$dir/$1.json" <<JSON
+    ids="\"$4\""
+    shift 4
+    for x in "$@"; do ids="$ids, \"$x\""; done
+    cat > "$dir/$name.json" <<JSON
 {
-  "name": "$1",
-  "description": "$2",
+  "name": "$name",
+  "description": "$desc",
   "path": "$exe",
   "type": "stdio",
-  "allowed_extensions": ["$4"]
+  "allowed_extensions": [$ids]
 }
 JSON
 }
