@@ -77,7 +77,9 @@ function mini(label, cls, title, onclick) {
   return el("button", { class: `btn mini ${cls}`.trim(), title, onclick }, label);
 }
 
-function card(job) {
+// A finished download with several files (a playlist, a post with more than one video) gets one card per file,
+// so none of them goes unmentioned. `index` is the file's place in job.files; undefined = the job's only/last file.
+function card(job, index) {
   const [label, color] = LABELS[job.status] || [String(job.status).toUpperCase(), "grey"];
   const active = job.status === "running" || job.status === "queued";
   const kind = ["video", "audio", "gif"].includes(job.kind) ? job.kind : "video"; // old history has no kind
@@ -86,8 +88,8 @@ function card(job) {
   const buttons = [];
   if (active) buttons.push(mini("Cancel", "danger", "Stop this download", () => act({ type: "kill", id: job.id })));
   else if (job.status === "done") {
-    buttons.push(mini("Open", "", "Open the file", () => act({ type: "open", id: job.id }, "Opening...")));
-    buttons.push(mini("Folder", "", "Show the file in its folder", () => act({ type: "reveal", id: job.id }, "Opening the folder...")));
+    buttons.push(mini("Open", "", "Open the file", () => act({ type: "open", id: job.id, file: index }, "Opening...")));
+    buttons.push(mini("Folder", "", "Show the file in its folder", () => act({ type: "reveal", id: job.id, file: index }, "Opening the folder...")));
   }
   const kids = [
     el(
@@ -99,7 +101,7 @@ function card(job) {
       ...buttons
     ),
     el("div", { class: "line", title: job.url }, job.url),
-    el("div", { class: "line", title: job.dir }, job.dir),
+    fileLine(job, index),
   ];
 
   if (active) {
@@ -115,10 +117,27 @@ function card(job) {
   return el("div", { class: `card ${color}` }, ...kids);
 }
 
+// Where the file went: its full path once it's done, the folder before that.
+function fileLine(job, index) {
+  const files = job.files || [];
+  const path = job.status === "done" ? (index !== undefined ? files[index] : job.file) || job.file : "";
+  if (!path) return el("div", { class: "line", title: job.dir }, job.dir);
+  const name = path.split(/[\\/]/).pop();
+  const of = index !== undefined && files.length > 1 ? ` (${index + 1} of ${files.length})` : "";
+  return el("div", { class: "line", title: path }, name + of);
+}
+
+// Newest first: the newest download on top, and within one download its last file on top.
+function cards(job) {
+  const files = job.files || [];
+  if (job.status !== "done" || files.length < 2) return [card(job)];
+  return files.map((_, i) => card(job, i)).reverse();
+}
+
 function renderJobs(jobs) {
   const list = $("#list");
   if (!jobs.length) list.replaceChildren(el("div", { class: "empty" }, "No downloads yet. Right-click something to start one."));
-  else list.replaceChildren(...[...jobs].reverse().map(card));
+  else list.replaceChildren(...[...jobs].reverse().flatMap(cards));
   $("#clear").disabled = !jobs.some((j) => j.status !== "running" && j.status !== "queued");
 }
 

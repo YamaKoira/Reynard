@@ -168,13 +168,17 @@ fn unit(r: Result<(), String>) -> Value {
     }
 }
 
-/// The finished file of a job, from our own history.
-fn finished_file(id: u32) -> Result<PathBuf, String> {
+/// A finished file of a job, from our own history: number `index` of its files, or the last one.
+fn finished_file(id: u32, index: Option<usize>) -> Result<PathBuf, String> {
     let job = jobs::get(id).ok_or_else(|| format!("no job #{id}"))?;
-    if job.status != "done" || job.file.is_empty() {
+    let file = match index {
+        Some(i) if !job.files.is_empty() => job.files.get(i).cloned().unwrap_or_default(),
+        _ => job.file.clone(),
+    };
+    if job.status != "done" || file.is_empty() {
         return Err("this download has no file".into());
     }
-    let path = PathBuf::from(&job.file);
+    let path = PathBuf::from(&file);
     if !path.exists() {
         return Err("the file is gone (moved or deleted)".into());
     }
@@ -196,7 +200,9 @@ fn shell_action(msg: &Value, name: &str, action: fn(&Path) -> io::Result<()>) ->
     let Some(id) = job_id(msg) else {
         return json!({"ok": false, "error": "missing job id"});
     };
-    match finished_file(id) {
+    // "file": which of the job's files (one entry per file in the popup and in Yarn); none = the last one
+    let index = msg["file"].as_u64().map(|i| i as usize);
+    match finished_file(id, index) {
         Err(e) => {
             paths::log(&format!("{name} #{id}: {e}"));
             json!({"ok": false, "error": e})

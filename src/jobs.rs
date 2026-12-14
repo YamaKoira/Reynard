@@ -31,7 +31,10 @@ pub struct Job {
     /// queued | running | done | error | cancelled
     pub status: String,
     pub progress: String,
+    /// The last finished file (what Open and Folder used before `files`).
     pub file: String,
+    /// Every finished file, in download order (a playlist or a post with several videos has more than one).
+    pub files: Vec<String>,
     pub error: String,
     /// A friendly remark on a finished download (renamed, or skipped because it already existed).
     pub note: String,
@@ -373,6 +376,8 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
         attempt = execute(id, build(&modes::without_format(&base_args)), &yt_dlp, &path_file, verbose)?;
     }
     let Attempt { mut success, err_lines, mut file, files, already } = attempt;
+    // Every file that ended up in your folder. Without a scratch folder that is what yt-dlp reported.
+    let mut saved: Vec<String> = files.clone();
     let mut note = String::new();
 
     let mut error = explain_error(
@@ -395,6 +400,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
                         note = format!("A file with that name was already there, so this one was saved as \"{}\".", file_name_of(&gif));
                     }
                     file = gif.to_string_lossy().into_owned();
+                    saved = vec![file.clone()];
                 }
                 Err(e) => {
                     success = false;
@@ -422,6 +428,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
                     if let Some(last) = mains.last().and_then(|m| done.final_path(m)) {
                         file = last.to_string_lossy().into_owned();
                     }
+                    saved = mains.iter().filter_map(|m| done.final_path(m)).map(|p| p.to_string_lossy().into_owned()).collect();
                     if done.renamed && !file.is_empty() {
                         note = format!("A file with that name was already there, so this one was saved as \"{}\".", file_name_of(Path::new(&file)));
                     }
@@ -451,6 +458,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
             j.status = "done".into();
             j.progress = "100%".into();
             j.file = file;
+            j.files = saved;
         } else if j.status != "cancelled" {
             j.status = "error".into();
             j.error = error;
@@ -1160,5 +1168,12 @@ mod tests {
         assert_eq!(progress_from_line("RFPOST|Merger|finished"), None);
         assert_eq!(progress_from_line("RFPOST|MoveFiles|started"), None);
         assert_eq!(progress_from_line("[download] Destination: x.mp4"), None);
+    }
+
+    #[test]
+    fn old_history_without_a_file_list_still_loads() {
+        let job: Job = serde_json::from_str(r#"{"id": 3, "status": "done", "file": "/dl/a.mp4"}"#).unwrap();
+        assert_eq!(job.file, "/dl/a.mp4");
+        assert!(job.files.is_empty(), "Open and Folder fall back to `file`");
     }
 }
