@@ -8,9 +8,15 @@ use std::path::{Path, PathBuf};
 pub fn find() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        // Yile's install.bat registers it under App Paths (machine-wide; per-user too, just in case).
-        for root in [win::HKEY_LOCAL_MACHINE, win::HKEY_CURRENT_USER] {
+        // Yile's install.bat registers it under App Paths: per-user now (no admin), machine-wide in older installs.
+        for root in [win::HKEY_CURRENT_USER, win::HKEY_LOCAL_MACHINE] {
             if let Some(p) = win::app_path(root).filter(|p| p.is_file()) {
+                return Some(p);
+            }
+        }
+        if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+            let p = PathBuf::from(d).join("Programs").join("Yile").join("yile.exe");
+            if p.is_file() {
                 return Some(p);
             }
         }

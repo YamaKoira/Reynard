@@ -105,16 +105,31 @@ function card(job, index) {
   ];
 
   if (active) {
-    const pct = parseFloat(job.progress);
+    let pct = parseFloat(job.progress);
+    // A playlist or channel: the bar shows the whole list, the text says which item this is.
+    if (job.item && job.item_count > 1) {
+      const part = Number.isNaN(pct) ? 0 : Math.max(0, Math.min(100, pct)) / 100;
+      pct = ((job.item - 1 + part) / job.item_count) * 100;
+    }
     const fill = el("div", { class: "fill" });
     if (!Number.isNaN(pct)) fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
     kids.push(el("div", { class: "bar" + (Number.isNaN(pct) ? " unknown" : "") }, fill));
+    const list = listText(job);
+    if (list) kids.push(el("div", { class: "prog" }, list));
     kids.push(el("div", { class: "prog" }, job.progress || "Starting..."));
   } else if (job.status === "error" && job.error) {
     kids.push(el("div", { class: "err" }, job.error));
   }
   if (job.status === "done" && job.note) kids.push(el("div", { class: "prog", title: job.note }, job.note));
   return el("div", { class: `card ${color}` }, ...kids);
+}
+
+// "Item 3 of 120 · 2 saved" while a playlist or channel downloads; "" for a single video.
+function listText(job) {
+  if (!job.item || (job.item_count === 1 && job.item === 1)) return "";
+  const of = job.item_count ? ` of ${job.item_count}` : "";
+  const saved = job.done_count ? ` · ${job.done_count} saved` : "";
+  return `Item ${job.item}${of}${saved}`;
 }
 
 // Where the file went: its full path once it's done, the folder before that.

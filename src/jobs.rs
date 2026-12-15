@@ -31,6 +31,12 @@ pub struct Job {
     /// queued | running | done | error | cancelled
     pub status: String,
     pub progress: String,
+    /// For a playlist or channel: which item is downloading now (1-based, 0 = not a list).
+    pub item: u32,
+    /// How many items the list has (0 = unknown or not a list).
+    pub item_count: u32,
+    /// How many files of the list are finished so far (live, while it runs).
+    pub done_count: u32,
     /// The last finished file (what Open and Folder used before `files`).
     pub file: String,
     /// Every finished file, in download order (a playlist or a post with several videos has more than one).
@@ -327,7 +333,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
                 "--newline",
                 "--progress",
                 "--progress-template",
-                "download:RFPROG|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
+                "download:RFPROG|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(info.playlist_index)s|%(info.n_entries)s",
                 // Tells us when ffmpeg (or another post-processor) starts, so the job can
                 // say "Converting..." instead of keeping the last download percentage.
                 "--progress-template",
@@ -458,6 +464,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
             j.status = "done".into();
             j.progress = "100%".into();
             j.file = file;
+            j.done_count = saved.len() as u32;
             j.files = saved;
         } else if j.status != "cancelled" {
             j.status = "error".into();
@@ -499,6 +506,37 @@ fn progress_from_line(line: &str) -> Option<(String, bool)> {
         if f.get(1) == Some(&"started") && f.first() != Some(&"MoveFiles") {
             return Some(("Converting...".to_string(), true));
         }
+    }
+    None
+}
+
+fn num(s: &str) -> Option<u32> {
+    s.trim().parse().ok().filter(|n: &u32| *n > 0)
+}
+
+/// Where in a playlist or channel yt-dlp is: (item, count). Either may be 0 = unknown.
+/// Comes from the progress line's last two fields, or from yt-dlp's own
+/// "[download] Downloading item 3 of 120" (older builds say "video 3 of 120").
+fn item_from_line(line: &str) -> Option<(u32, u32)> {
+    if let Some(rest) = line.strip_prefix("RFPROG|") {
+        let f: Vec<&str> = rest.split('|').collect();
+        let item = f.get(3).and_then(|s| num(s))?;
+        return Some((item, f.get(4).and_then(|s| num(s)).unwrap_or(0)));
+    }
+    let rest = line.strip_prefix("[download] Downloading ")?;
+    let rest = rest.strip_prefix("item ").or_else(|| rest.strip_prefix("video "))?;
+    let mut parts = rest.split(" of ");
+    let item = num(parts.next()?)?;
+    Some((item, parts.next().and_then(num).unwrap_or(0)))
+}
+
+/// "[youtube:tab] Playlist Uploads: Downloading 120 items of 120" gives the count up front.
+fn count_from_line(line: &str) -> Option<u32> {
+    let i = line.find(": Downloading ")?;
+    let rest = &line[i + ": Downloading ".len()..];
+    let (n, tail) = rest.split_once(' ')?;
+    if tail.starts_with("items of ") || tail.starts_with("videos of ") {
+        return num(n);
     }
     None
 }
@@ -546,6 +584,27 @@ fn execute(id: u32, mut cmd: Command, tool: &Path, path_file: &Path, verbose: bo
         if line.contains("has already been downloaded") {
             already = true;
         }
+        let at = item_from_line(line);
+        let count = count_from_line(line);
+        if at.is_some() || count.is_some() {
+            let done = count_lines(path_file);
+            update(id, |j| {
+                if let Some((item, n)) = at {
+                    if item != j.item {
+                        // A new item starts: don't keep showing the last one's 100% or "Converting...".
+                        j.progress = "Starting...".into();
+                    }
+                    j.item = item;
+                    if n > 0 {
+                        j.item_count = n;
+                    }
+                }
+                if let Some(n) = count {
+                    j.item_count = n;
+                }
+                j.done_count = done;
+            });
+        }
         match progress_from_line(line) {
             Some((progress, urgent)) => {
                 if verbose {
@@ -554,7 +613,11 @@ fn execute(id: u32, mut cmd: Command, tool: &Path, path_file: &Path, verbose: bo
                 }
                 if urgent || last_write.elapsed() >= Duration::from_secs(1) {
                     last_write = Instant::now();
-                    update(id, |j| j.progress = progress);
+                    let done = count_lines(path_file);
+                    update(id, |j| {
+                        j.progress = progress;
+                        j.done_count = j.done_count.max(done);
+                    });
                 }
             }
             None => {}
@@ -573,6 +636,11 @@ fn execute(id: u32, mut cmd: Command, tool: &Path, path_file: &Path, verbose: bo
     let file = files.last().cloned().unwrap_or_default();
     let _ = fs::remove_file(path_file);
     Ok(Attempt { success, err_lines, file, files, already })
+}
+
+/// How many finished files yt-dlp has listed so far (one line each).
+fn count_lines(path: &Path) -> u32 {
+    fs::read_to_string(path).map(|t| t.lines().filter(|l| !l.trim().is_empty()).count() as u32).unwrap_or(0)
 }
 
 /// Deno next to yt-dlp (or in the ffmpeg folder), if there is one.
@@ -1168,6 +1236,20 @@ mod tests {
         assert_eq!(progress_from_line("RFPOST|Merger|finished"), None);
         assert_eq!(progress_from_line("RFPOST|MoveFiles|started"), None);
         assert_eq!(progress_from_line("[download] Destination: x.mp4"), None);
+    }
+
+    #[test]
+    fn playlist_position_is_read() {
+        use super::{count_from_line, item_from_line};
+        assert_eq!(item_from_line("RFPROG| 12.3%|1.2MiB/s|00:05|3|120"), Some((3, 120)));
+        assert_eq!(item_from_line("RFPROG| 12.3%|1.2MiB/s|00:05|NA|NA"), None);
+        assert_eq!(item_from_line("RFPROG| 12.3%|1.2MiB/s|00:05"), None);
+        assert_eq!(item_from_line("[download] Downloading item 7 of 42"), Some((7, 42)));
+        assert_eq!(item_from_line("[download] Downloading video 2 of 5"), Some((2, 5)));
+        assert_eq!(item_from_line("[download] Downloading item 9"), Some((9, 0)));
+        assert_eq!(item_from_line("[download] Destination: x.mp4"), None);
+        assert_eq!(count_from_line("[youtube:tab] Playlist Uploads from X: Downloading 120 items of 120"), Some(120));
+        assert_eq!(count_from_line("[youtube] abc: Downloading webpage"), None);
     }
 
     #[test]
