@@ -221,6 +221,20 @@ pub fn start(url: &str, mode: Mode, items: &str) -> Result<Started, String> {
     Ok(Started { job })
 }
 
+/// The Retry button: starts a failed or cancelled download again (same link, same kind,
+/// same X videos, today's settings) and takes the old one off the list, so it is replaced
+/// rather than doubled. The caller runs the new job, like after `start`.
+pub fn retry(id: u32) -> Result<Started, String> {
+    let old = get(id).ok_or_else(|| format!("no job #{id}"))?;
+    if old.status != "error" && old.status != "cancelled" {
+        return Err(format!("job #{id} is {}, only a failed or cancelled download can be retried", old.status));
+    }
+    let mode = Mode::parse(&old.mode).unwrap_or(Mode::Default);
+    let started = start(&old.url, mode, &old.items)?;
+    with_history(|h| h.jobs.retain(|j| j.id != id));
+    Ok(started)
+}
+
 /// A playlist range the add-on may send: "2" or "1-3" and nothing else.
 pub fn clean_items(items: &str) -> String {
     let t = items.trim();

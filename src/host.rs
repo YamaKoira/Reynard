@@ -9,7 +9,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Started by Yarn (Yile's add-on): it may list, open, reveal, cancel and clear downloads, nothing else, and
+/// Started by Yarn (Yile's add-on): it may list, open, reveal, cancel, retry and clear downloads, nothing else, and
 /// "reveal" always uses Yile.
 static FROM_YARN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -32,8 +32,8 @@ pub fn run(yarn: bool) {
             break;
         }
         let reply = match serde_json::from_slice::<Value>(&msg) {
-            Ok(v) if yarn && !matches!(v["type"].as_str(), Some("ping" | "jobs" | "open" | "reveal" | "kill" | "clear")) => {
-                json!({"ok": false, "error": "Yarn may only list, open, show, cancel and clear downloads"})
+            Ok(v) if yarn && !matches!(v["type"].as_str(), Some("ping" | "jobs" | "open" | "reveal" | "kill" | "retry" | "clear")) => {
+                json!({"ok": false, "error": "Yarn may only list, open, show, cancel, retry and clear downloads"})
             }
             Ok(v) => handle(&v),
             Err(e) => json!({"ok": false, "error": format!("bad message: {e}")}),
@@ -77,6 +77,13 @@ fn handle(msg: &Value) -> Value {
         Some("kill") => match job_id(msg) {
             Some(id) => unit(jobs::cancel(id)),
             None => json!({"ok": false, "error": "missing job id"}),
+        },
+        Some("retry") => match job_id(msg).ok_or_else(|| "missing job id".to_string()).and_then(jobs::retry) {
+            Err(e) => json!({"ok": false, "error": e}),
+            Ok(started) => match spawn_runner(started.job.id) {
+                Ok(()) => json!({"ok": true, "id": started.job.id}),
+                Err(e) => json!({"ok": false, "error": format!("could not start the download: {e}")}),
+            },
         },
         Some("clear") => json!({"ok": true, "removed": jobs::clear_finished()}),
         Some("open") => shell_action(msg, "open", shell::open),
@@ -256,6 +263,13 @@ mod tests {
         let r = handle(&json!({"type": "ping"}));
         assert_eq!(r["ok"], true);
         assert_eq!(r["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[test]
+    fn retry_needs_a_job_id() {
+        let r = handle(&json!({"type": "retry"}));
+        assert_eq!(r["ok"], false);
+        assert_eq!(r["error"], "missing job id");
     }
 
     #[test]

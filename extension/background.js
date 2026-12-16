@@ -183,11 +183,16 @@ function schedule(ms) {
   timer = setTimeout(poll, ms);
 }
 
+// While something is running the icon asks every second or so, over one open line to the core.
+// When all is quiet the line is closed again, so no core process is left waiting (and Chrome's
+// worker can go to sleep).
+const line = nativeLine(REYNARD_HOST);
+
 async function poll() {
   lastPoll = Date.now();
   let next = IDLE_POLL_MS;
   try {
-    const reply = await browser.runtime.sendNativeMessage(REYNARD_HOST, { type: "jobs" });
+    const reply = await line.ask({ type: "jobs" });
     if (!reply || !reply.ok) throw new Error((reply && reply.error) || "no answer");
     const { jobs, now } = reply;
     const within = (j, seconds) => j.finished && now - j.finished <= seconds;
@@ -216,6 +221,7 @@ async function poll() {
     show("error", `${REYNARD_LABEL}: can't reach the Reynard program (is it installed?)`);
     console.error("[Reynard] status check failed:", err);
   }
+  if (next >= IDLE_POLL_MS) line.close();
   schedule(next);
 }
 

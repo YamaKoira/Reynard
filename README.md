@@ -96,7 +96,7 @@ Reynard picks the address in this order: the link, then the media source, then t
 
 ### The popup (click the fox)
 
-- **Downloads**: every download with its site, a badge for what it was (`VIDEO`, `AUDIO` or `GIF`), link, folder and progress. *Cancel* stops a running download (yt-dlp and ffmpeg together). *Open* opens a finished file, *Folder* shows it in Explorer (or in [Yile](https://github.com/YamaKoira/Yile), see below), and *Clear Downloads* forgets finished ones.
+- **Downloads**: every download with its site, a badge for what it was (`VIDEO`, `AUDIO` or `GIF`), link, folder and progress. *Cancel* stops a running download (yt-dlp and ffmpeg together). *Open* opens a finished file, *Folder* shows it in Explorer (or in [Yile](https://github.com/YamaKoira/Yile), see below), and *Clear Downloads* forgets finished ones. A failed or cancelled download has *Retry* (starts it again with today's settings and replaces the entry), and a failed one *Copy* (the error and its link, for a search or a bug report).
 - **Status**: the add-on's version (and whether it's the dev copy), whether the core (`reynard.exe`) is reachable with its version and build type (release or dev), your yt-dlp version (tagged *outdated* when a newer one exists) with an *Update yt-dlp* button, whether Yile is installed and used, and where your settings file is.
 
 The popup keeps one size whatever tab is open or whatever is still loading, so buttons don't move under the pointer.

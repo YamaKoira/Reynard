@@ -1,6 +1,9 @@
 "use strict";
 const $ = (sel) => document.querySelector(sel);
 const send = (msg) => browser.runtime.sendNativeMessage(REYNARD_HOST, msg);
+// The list refreshes every second while the popup is open: over one open line to Reynard
+// (it closes by itself with the popup).
+const line = nativeLine(REYNARD_HOST);
 
 // Small DOM helper. Text always goes in as text nodes, never as HTML, because
 // URLs and error messages come from the outside world.
@@ -90,6 +93,9 @@ function card(job, index) {
   else if (job.status === "done") {
     buttons.push(mini("Open", "", "Open the file", () => act({ type: "open", id: job.id, file: index }, "Opening...")));
     buttons.push(mini("Folder", "", "Show the file in its folder", () => act({ type: "reveal", id: job.id, file: index }, "Opening the folder...")));
+  } else if (job.status === "error" || job.status === "cancelled") {
+    if (job.status === "error" && job.error) buttons.push(mini("Copy", "", "Copy the error text", () => copyError(job)));
+    buttons.push(mini("Retry", "", "Start this download again (it replaces this entry)", () => act({ type: "retry", id: job.id }, "Starting again...")));
   }
   const kids = [
     el(
@@ -122,6 +128,16 @@ function card(job, index) {
   }
   if (job.status === "done" && job.note) kids.push(el("div", { class: "prog", title: job.note }, job.note));
   return el("div", { class: `card ${color}` }, ...kids);
+}
+
+// The whole error with its link, ready to paste into a search or a bug report.
+async function copyError(job) {
+  try {
+    await navigator.clipboard.writeText(`${job.error}\n${job.url}`);
+    flash("Error copied", false);
+  } catch (err) {
+    flash("Couldn't copy: " + err.message);
+  }
 }
 
 // "Item 3 of 120 · 2 saved" while a playlist or channel downloads; "" for a single video.
@@ -162,7 +178,7 @@ async function refresh() {
   if (refreshing) return;
   refreshing = true;
   try {
-    const reply = await send({ type: "jobs" });
+    const reply = await line.ask({ type: "jobs" });
     if (!reply || !reply.ok) throw new Error((reply && reply.error) || "no answer");
     const json = JSON.stringify(reply.jobs);
     if (json !== lastJobs) {
