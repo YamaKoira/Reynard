@@ -237,7 +237,7 @@ fn keep_unsent_keys(incoming: &Value, new: &mut Settings) {
     if current.site.len() == new.site.len() {
         let sent = incoming["site"].as_array().cloned().unwrap_or_default();
         for (i, site) in new.site.iter_mut().enumerate() {
-            if sent.get(i).map_or(false, |v| v.get("include_id").is_none()) {
+            if sent.get(i).is_some_and(|v| v.get("include_id").is_none()) {
                 site.include_id = current.site[i].include_id;
             }
         }

@@ -47,7 +47,7 @@ fn strip(tokens: &[String], bare: &[&str], valued: &[&str]) -> Vec<String> {
             i += 1;
         } else if valued.contains(&t) {
             i += 2; // the flag and its value
-        } else if valued.iter().any(|n| t.strip_prefix(n).map_or(false, |rest| rest.starts_with('='))) {
+        } else if valued.iter().any(|n| t.strip_prefix(n).is_some_and(|rest| rest.starts_with('='))) {
             i += 1;
         } else {
             out.push(tokens[i].clone());

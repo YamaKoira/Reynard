@@ -73,12 +73,45 @@ fn read_history() -> History {
         .unwrap_or_default()
 }
 
+/// The read inside the lock. A history that exists but can't be read right now (a virus
+/// scanner holding it, a half-finished replace) is tried again instead of being taken as
+/// empty, which would write an empty history back and lose every job. One that stays
+/// unreadable is kept aside as history.json.bad, never silently overwritten.
+fn read_history_locked() -> History {
+    let path = history_path();
+    for _ in 0..20 {
+        match fs::read_to_string(&path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return History::default(),
+            Ok(t) => match serde_json::from_str(&t) {
+                Ok(h) => return h,
+                Err(_) if t.trim().is_empty() => {}
+                Err(_) => break, // really broken, not just busy
+            },
+            Err(_) => {}
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    if path.exists() {
+        paths::log("history.json could not be read; kept as history.json.bad and started a new one");
+        let _ = fs::rename(&path, path.with_extension("json.bad"));
+    }
+    History::default()
+}
+
 fn write_history(h: &History) {
     let path = history_path();
     let tmp = path.with_extension("json.tmp");
     if let Ok(text) = serde_json::to_string_pretty(h) {
         if fs::write(&tmp, text).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+            // Windows refuses to replace a file someone has open without sharing; try a few times.
+            for _ in 0..20 {
+                if fs::rename(&tmp, &path).is_ok() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(25));
+            }
+            paths::log("could not update history.json (in use?)");
+            let _ = fs::remove_file(&tmp);
         }
     }
 }
@@ -97,13 +130,13 @@ fn with_history<R>(f: impl FnOnce(&mut History) -> R) -> R {
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.elapsed().ok())
-            .map_or(false, |age| age > Duration::from_secs(10));
+            .is_some_and(|age| age > Duration::from_secs(10));
         if stale || started.elapsed() > Duration::from_secs(3) {
             let _ = fs::remove_file(&lock); // left behind by a crash
         }
         thread::sleep(Duration::from_millis(25));
     }
-    let mut history = read_history();
+    let mut history = read_history_locked();
     let result = f(&mut history);
     write_history(&history);
     let _ = fs::remove_file(&lock);
@@ -477,7 +510,7 @@ pub fn run(id: u32, verbose: bool) -> Result<(), String> {
 }
 
 fn is_cancelled(id: u32) -> bool {
-    get(id).map_or(false, |j| j.status == "cancelled")
+    get(id).is_some_and(|j| j.status == "cancelled")
 }
 
 struct Attempt {
@@ -580,13 +613,18 @@ fn execute(id: u32, mut cmd: Command, tool: &Path, path_file: &Path, verbose: bo
     let stdout = child.stdout.take().expect("stdout is piped");
     let mut last_write = Instant::now() - Duration::from_secs(5);
     let mut already = false;
+    let mut seen: (u32, u32) = (0, 0); // (item, count) last written to the history
     read_lines(stdout, |line| {
         if line.contains("has already been downloaded") {
             already = true;
         }
         let at = item_from_line(line);
         let count = count_from_line(line);
-        if at.is_some() || count.is_some() {
+        // Every progress line of a playlist carries its item number, so only touch the
+        // history (and the path file) when the item or the count really changes.
+        let pos = (at.map(|a| a.0).unwrap_or(seen.0), at.map(|a| a.1).filter(|n| *n > 0).or(count).unwrap_or(seen.1));
+        if (at.is_some() || count.is_some()) && pos != seen {
+            seen = pos;
             let done = count_lines(path_file);
             update(id, |j| {
                 if let Some((item, n)) = at {
@@ -605,22 +643,19 @@ fn execute(id: u32, mut cmd: Command, tool: &Path, path_file: &Path, verbose: bo
                 j.done_count = done;
             });
         }
-        match progress_from_line(line) {
-            Some((progress, urgent)) => {
-                if verbose {
-                    print!("\r{progress:<60}");
-                    let _ = std::io::stdout().flush();
-                }
-                if urgent || last_write.elapsed() >= Duration::from_secs(1) {
-                    last_write = Instant::now();
-                    let done = count_lines(path_file);
-                    update(id, |j| {
-                        j.progress = progress;
-                        j.done_count = j.done_count.max(done);
-                    });
-                }
+        if let Some((progress, urgent)) = progress_from_line(line) {
+            if verbose {
+                print!("\r{progress:<60}");
+                let _ = std::io::stdout().flush();
             }
-            None => {}
+            if urgent || last_write.elapsed() >= Duration::from_secs(1) {
+                last_write = Instant::now();
+                let done = count_lines(path_file);
+                update(id, |j| {
+                    j.progress = progress;
+                    j.done_count = j.done_count.max(done);
+                });
+            }
         }
     });
     if verbose {
@@ -775,10 +810,10 @@ fn split_name(name: &str) -> (String, String) {
 /// Moves a file into a folder. With `unique`, a taken name becomes "Name (1).ext".
 /// Returns the new path and whether it had to be numbered.
 fn move_into_numbered(file: &Path, dir: &Path, unique: bool) -> io::Result<(PathBuf, bool)> {
-    let name = file.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::Other, "no file name"))?;
+    let name = file.file_name().ok_or_else(|| io::Error::other("no file name"))?;
     ensure_dir(dir)?;
     let (stem, suffix) = split_name(&name.to_string_lossy());
-    let n = if unique { free_number(dir, &stem, &[suffix.clone()]) } else { 0 };
+    let n = if unique { free_number(dir, &stem, std::slice::from_ref(&suffix)) } else { 0 };
     let dest = dir.join(numbered(&stem, n, &suffix));
     move_file(file, &dest)?;
     Ok((dest, n > 0))
@@ -894,7 +929,7 @@ fn deliver(scratch: &Path, target: &Path, mains: &[PathBuf], everything: bool) -
 fn make_gif(id: u32, video: &Path, target_dir: &Path, g: &General) -> Result<(PathBuf, bool), String> {
     ensure_dir(target_dir).map_err(|e| e.to_string())?;
     let unique = g.rename_existing;
-    if video.extension().map_or(false, |e| e.eq_ignore_ascii_case("gif")) {
+    if video.extension().is_some_and(|e| e.eq_ignore_ascii_case("gif")) {
         // the site already served a GIF
         return move_into_numbered(video, target_dir, unique).map_err(|e| e.to_string());
     }
@@ -953,7 +988,7 @@ fn make_gif(id: u32, video: &Path, target_dir: &Path, g: &General) -> Result<(Pa
     let output = child.wait_with_output().map_err(|e| format!("ffmpeg failed: {e}"))?;
     if !output.status.success() {
         let text = String::from_utf8_lossy(&output.stderr);
-        let last = text.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("ffmpeg stopped");
+        let last = text.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("ffmpeg stopped");
         let _ = fs::remove_file(&out); // no half-made GIF left behind
         return Err(last.to_string());
     }
