@@ -10,7 +10,7 @@ Right-click anything in your browser and have it downloaded by [yt-dlp](https://
 
 Windows and Arch Linux, with Firefox, or with Chrome, Edge, Brave or Chromium. (Other Linux distributions will probably work too, but only Arch is tested.)
 
-**Firefox add-on, already signed: [Click me for the extension](https://github.com/YamaKoira/Reynard/releases/download/Release/Reynard-signed.xpi)**. It only adds the right-click menu and the fox; you still build and install Reynard itself (below), because the add-on can't download anything alone.
+**Firefox add-on, already signed: [Get it here](https://github.com/YamaKoira/Reynard/releases/tag/Release)**. It only adds the right-click menu and the fox; you still build and install Reynard itself (below), because the add-on can't download anything alone.
 
 ## Install
 
