@@ -287,7 +287,7 @@ async function loadStatus() {
   }
 }
 
-// Whether "Folder" uses Yile (switch in Settings > General).
+// Whether "Folder" uses Yile (switch in Settings > Files).
 function renderYile(path, used) {
   const box = $("#st-yile");
   if (path === undefined) {

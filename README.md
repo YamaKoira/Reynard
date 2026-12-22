@@ -104,10 +104,12 @@ The popup keeps one size whatever tab is open or whatever is still loading, so b
 
 ### The settings page
 
-- **General**: the default download folder (with a *Browse* button), the default flags, the *Download as* options (audio format; GIF frames per second, width, and whether to keep the video), *File names* (include the video ID, and rename a file if its name is already taken), and under *Advanced* the yt-dlp program, the ffmpeg folder and the file name template.
-- **Sites**: one rule per site. A rule has *patterns*, a *folder*, its own *flags* and a *Video ID* choice (follow the general setting, include the ID, or leave it out). The first rule that matches a link wins, so order matters; use the arrows to reorder.
-- **Folder button** (General): *Show it in Yile*. With [Yile](https://github.com/YamaKoira/Yile) installed, *Folder* opens the download in a new tab of the Yile you have open (or a new Yile window), with the file selected. Off by default; greyed out when Yile isn't installed. Yile is found through its installer's registration (or `%ProgramFiles%\Yile`; on Linux `yile` on the PATH or in `~/.local/bin`).
-- **Try a link**: paste a link to see which rule it would use, with the final folder and flags. It reflects your unsaved edits too.
+The topics are on the left. Rest the pointer on a name or a choice for an explanation; *Save* comes up once something has changed.
+
+- **Downloads**: the default download folder (with a *Browse* button), the default flags, and what *Download as audio* and *Download as GIF* make (audio format; GIF frames per second, width, and whether to keep the video).
+- **Files**: names (with the video ID, numbered if the name is already taken, or your own yt-dlp template) and the popup's **Folder button**: *Show it in Yile*. With [Yile](https://github.com/YamaKoira/Yile) installed, *Folder* opens the download in a new tab of the Yile you have open (or a new Yile window), with the file selected. Off by default; greyed out when Yile isn't installed. Yile is found through its installer's registration (or `%ProgramFiles%\Yile`; on Linux `yile` on the PATH or in `~/.local/bin`).
+- **Sites**: one rule per site, a line each; click one to unfold it. A rule has *patterns*, a *folder*, its own *flags* and a *Names* choice (as set under Files, with the video ID, or without). The first rule that matches a link wins, so order matters; use the arrows to reorder. Paste a link in the box at the top to see which rule it gets, with the final folder and flags (your unsaved edits count too).
+- **Programs**: the yt-dlp program, the ffmpeg folder, and where the settings file is.
 
 Flags are switches and dropdowns:
 

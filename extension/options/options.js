@@ -25,7 +25,21 @@ function banner(text, bad = true) {
 }
 
 document.title = `${REYNARD_LABEL} settings`;
-$("h1").textContent = `${REYNARD_LABEL} settings`;
+$("h1").textContent = REYNARD_LABEL;
+$("#version").textContent = `Version ${browser.runtime.getManifest().version}`;
+
+// ------------------------------------------------------------------- topics
+
+// The address keeps the topic (#t-sites), so a reload stays where you were.
+const topics = [...document.querySelectorAll("main > section")];
+function showTopic(id) {
+  const shown = topics.find((t) => t.id === id) || topics[0];
+  for (const t of topics) t.hidden = t !== shown;
+  for (const a of document.querySelectorAll("nav a")) a.classList.toggle("on", a.getAttribute("href") === `#${shown.id}`);
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", () => showTopic(location.hash.slice(1)));
+showTopic(location.hash.slice(1));
 
 // ------------------------------------------------------------- flag toggles
 
@@ -41,7 +55,9 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
     state.values = parsed.values;
     state.extra = parsed.extra;
   }
+  const asText = () => Flags.join(Flags.compose(state.values, state.extra));
   load(initialArgs);
+  const untouched = asText();
 
   function changed() {
     touched = true;
@@ -50,12 +66,13 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
 
   function getArgs() {
     if (!touched) return initialArgs;
-    return state.custom ? state.raw.trim() : Flags.join(Flags.compose(state.values, state.extra));
+    const now = state.custom ? state.raw.trim() : asText();
+    return now === untouched ? initialArgs : now; // changed and changed back
   }
 
   function setCustom(on) {
     if (on === state.custom) return;
-    if (on) state.raw = Flags.join(Flags.compose(state.values, state.extra));
+    if (on) state.raw = asText();
     else load(state.raw);
     state.custom = on;
     changed();
@@ -66,7 +83,9 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
     const customBox = el("input", { type: "checkbox", class: "custom-switch" });
     customBox.checked = state.custom;
     customBox.addEventListener("change", () => setCustom(customBox.checked));
-    const parts = [el("div", { class: "head" }, headLeft || el("span", {}), el("label", { class: "check" }, customBox, "Custom flags"))];
+    const parts = [];
+    const foot = el("div", { class: "foot" }, headLeft,
+      el("label", { class: "check", title: "Type them yourself. Flags the choices don't know are kept when you switch this off again." }, customBox, "Custom flags"));
 
     if (state.custom) {
       const area = el("textarea", { spellcheck: "false", placeholder: "--no-playlist --embed-thumbnail ..." });
@@ -75,9 +94,9 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
         state.raw = area.value;
         changed();
       });
-      parts.push(area, el("div", { class: "hint" }, "Any yt-dlp options. Switch Custom flags off to get toggles again; flags the toggles don't know are kept."));
+      parts.push(area);
     } else {
-      const grid = el("div", { class: "grid" });
+      const [choices, ticks] = [el("div", { class: "choices" }), el("div", { class: "ticks" })];
       for (const c of Flags.CONTROLS) {
         if (c.type === "toggle") {
           const box = el("input", { type: "checkbox", "data-id": c.id });
@@ -87,7 +106,7 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
             else delete state.values[c.id];
             changed();
           });
-          grid.append(el("label", { class: "opt", title: c.help }, box, el("span", { class: "name" }, c.label)));
+          ticks.append(el("label", { class: "opt", title: c.help }, box, el("span", { class: "name" }, c.label)));
         } else {
           const select = el("select", { "data-id": c.id });
           for (const [value, label] of c.options) {
@@ -99,15 +118,15 @@ function flagsEditor(initialArgs, { additive = false, headLeft = null } = {}) {
             else delete state.values[c.id];
             changed();
           });
-          grid.append(el("label", { class: "opt sel", title: c.help }, el("span", { class: "name" }, c.label), select));
+          choices.append(el("label", { class: "opt sel", title: c.help }, el("span", { class: "name" }, c.label), select));
         }
       }
-      parts.push(grid);
+      parts.push(choices, ticks);
       if (state.extra.length) {
         parts.push(el("div", { class: "hint" }, "Other flags, kept as they are: ", el("code", {}, Flags.join(state.extra)), ". Switch on Custom flags to edit them."));
       }
     }
-    root.replaceChildren(...parts);
+    root.replaceChildren(...parts, foot);
   }
   render();
 
@@ -142,7 +161,7 @@ async function browseInto(input) {
   }
 }
 
-function siteComponent(site) {
+function siteComponent(site, open = false) {
   const patterns = el("input", { type: "text", spellcheck: "false", placeholder: "*example.com*, *another.org*   (separate with commas or spaces)", title: "Separate with commas or spaces. Patterns match the whole link, so you usually want a * at both ends, like *youtube.com*." });
   patterns.value = (site.patterns || []).join(", ");
   const dir = el("input", { type: "text", spellcheck: "false", placeholder: "Empty = the default folder" });
@@ -156,27 +175,34 @@ function siteComponent(site) {
   const idChoice = el(
     "select",
     { class: "id-choice", title: "Whether this site's file names contain the video ID" },
-    el("option", { value: "" }, "Follow the general setting"),
-    el("option", { value: "yes" }, "Include the video ID"),
-    el("option", { value: "no" }, "No video ID")
+    el("option", { value: "" }, "As set under Files"),
+    el("option", { value: "yes" }, "With the video ID"),
+    el("option", { value: "no" }, "Without")
   );
   idChoice.value = site.include_id === true ? "yes" : site.include_id === false ? "no" : "";
 
   const title = el("span", { class: "title" });
-  const up = el("button", { class: "btn small up", type: "button", title: "Move up (earlier rules win)", onclick: () => move(comp, -1) }, "\u2191");
-  const down = el("button", { class: "btn small down", type: "button", title: "Move down", onclick: () => move(comp, 1) }, "\u2193");
-  const del = el("button", { class: "btn small danger delete", type: "button", onclick: () => remove(comp) }, "Delete");
+  const goes = el("span", { class: "goes" });
+  // (A button in the line that unfolds the rule: it must not unfold it as well.)
+  const act = (f) => (e) => {
+    e.preventDefault();
+    f();
+  };
+  const up = el("button", { class: "btn small up", type: "button", title: "Move up (earlier rules win)", onclick: act(() => move(comp, -1)) }, "\u2191");
+  const down = el("button", { class: "btn small down", type: "button", title: "Move down", onclick: act(() => move(comp, 1)) }, "\u2193");
+  const del = el("button", { class: "btn small danger delete", type: "button", onclick: act(() => remove(comp)) }, "Delete");
 
-  const root = el(
+  const body = el(
     "div",
-    { class: "site" },
-    el("div", { class: "site-head" }, title, up, down, del),
+    { class: "body" },
     el("label", { class: "field" }, el("span", { class: "label" }, "Patterns"), patterns),
     el("label", { class: "field" }, el("span", { class: "label" }, "Folder"),
       el("span", { class: "with-button" }, dir, el("button", { class: "btn browse", type: "button", onclick: () => browseInto(dir) }, "Browse..."))),
-    el("label", { class: "field" }, el("span", { class: "label" }, "Video ID"), idChoice),
-    editor.root
+    el("div", { class: "field" }, el("span", { class: "label" }, "Names"), el("span", { class: "inline-fields" }, idChoice)),
+    el("div", { class: "field top" }, el("span", { class: "label" }, "Flags"), editor.root)
   );
+  const root = el("details", { class: "site" }, el("summary", {}, title, goes, up, down, del), body);
+  root.open = open;
 
   const comp = {
     root,
@@ -187,7 +213,8 @@ function siteComponent(site) {
     editor,
     label(index, count) {
       const all = parsePatterns(patterns.value);
-      title.textContent = `Rule ${index + 1}` + (all.length ? `: ${all.join(", ")}` : "");
+      title.textContent = `${index + 1}.  ${all.length ? all.join(", ") : "New rule"}`;
+      goes.textContent = dir.value.trim() ? `\u2192 ${dir.value.trim()}` : "";
       title.title = all.length > 1 ? `${all.length} patterns` : "";
       up.disabled = index === 0;
       down.disabled = index === count - 1;
@@ -195,6 +222,7 @@ function siteComponent(site) {
     get: () => ({ patterns: parsePatterns(patterns.value), dir: dir.value.trim(), args: editor.getArgs(), inherit_args: inherit.checked, include_id: idChoice.value === "" ? null : idChoice.value === "yes" }),
   };
   patterns.addEventListener("input", renderSites);
+  dir.addEventListener("input", renderSites);
   return comp;
 }
 
@@ -204,6 +232,7 @@ function renderSites() {
   const current = [...$("#sites").children];
   if (nodes.length !== current.length || nodes.some((n, i) => n !== current[i])) $("#sites").replaceChildren(...nodes);
   $("#no-sites").hidden = sites.length > 0;
+  $("#site-count").textContent = sites.length || "";
 }
 
 function move(comp, delta) {
@@ -223,7 +252,7 @@ function remove(comp) {
 }
 
 $("#add-site").addEventListener("click", () => {
-  const comp = siteComponent({ patterns: [], dir: "", args: "", inherit_args: true, include_id: null });
+  const comp = siteComponent({ patterns: [], dir: "", args: "", inherit_args: true, include_id: null }, true);
   sites.push(comp);
   renderSites();
   updateDirty();
@@ -273,6 +302,7 @@ function validate() {
   sites.forEach((s, i) => {
     if (!parsePatterns(s.patterns.value).length) {
       s.patterns.classList.add("invalid");
+      s.root.open = true;
       problems.push(`Rule ${i + 1} needs at least one pattern.`);
     }
   });
@@ -292,6 +322,7 @@ function updateDirty() {
   $("#save").disabled = !dirty;
   $("#revert").disabled = !dirty;
   $("#dirty").textContent = dirty ? "Unsaved changes" : "";
+  $("footer").hidden = !dirty;
   $("#id-note").hidden = !hasOwnTemplate($("#output-template").value);
   renderTry();
   return dirty;
@@ -308,7 +339,7 @@ function fillYile(on, path) {
   box.checked = !!on;
   box.disabled = !path && !on;
   // undefined: a core from before this setting existed, which can't tell (and ignores the setting).
-  $("#yile-note").textContent = path === undefined ? "(the core is too old for this (update it))" : path ? "" : "(Yile isn't installed)";
+  $("#yile-note").textContent = path === undefined ? "(the core is too old for this: update it)" : path ? "" : "(Yile isn't installed)";
   $("#yile-note").title = path || "";
 }
 
@@ -326,7 +357,7 @@ function fill(settings) {
   $("#gif-keep").checked = !!g.gif_keep_video;
   defaults = flagsEditor(g.default_args || "");
   $("#default-flags").replaceChildren(defaults.root);
-  sites = (settings.site || []).map(siteComponent);
+  sites = (settings.site || []).map((s) => siteComponent(s));
   renderSites();
 }
 
@@ -337,6 +368,7 @@ async function load() {
     fill(reply.settings);
     fillYile(reply.settings.general.use_yile, reply.yile);
     $("#path").textContent = reply.path;
+    document.querySelectorAll(".invalid").forEach((n) => n.classList.remove("invalid"));
     $("#banner").hidden = true;
     baseline = JSON.stringify(collect());
     updateDirty();
@@ -347,7 +379,14 @@ async function load() {
 
 async function save() {
   const problems = validate();
-  if (problems.length) return banner(problems[0]);
+  if (problems.length) {
+    const bad = $(".invalid");
+    const topic = bad.closest("section").id;
+    history.replaceState(null, "", `#${topic}`); // (or the link back to where you were would lead nowhere new)
+    showTopic(topic);
+    bad.focus();
+    return banner(problems[0]);
+  }
   const settings = collect();
   try {
     const reply = await send({ type: "save_settings", settings });

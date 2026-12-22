@@ -6,76 +6,86 @@
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Reynard settings</h1>
-      <p class="muted">Saved to <code id="path">...</code>. You can still edit that file by hand: your comments are kept when you save here.</p>
-    </header>
+  <nav>
+    <h1>Reynard</h1>
+    <a href="#t-downloads">Downloads</a>
+    <a href="#t-files">Files</a>
+    <a href="#t-sites">Sites <span id="site-count" class="count"></span></a>
+    <a href="#t-programs">Programs</a>
+    <span id="version"></span>
+  </nav>
 
+  <main>
     <div id="banner" class="banner bad" hidden></div>
 
-    <section class="card">
-      <h2>General</h2>
-      <label class="field">
-        <span class="label">Download folder</span>
-        <span class="with-button"><input id="default-dir" type="text" spellcheck="false" title="Environment variables work here, for example %USERPROFILE%\Downloads on Windows or %HOME%/Downloads on Linux"><button id="browse-default" class="btn" type="button">Browse...</button></span>
+    <section id="t-downloads">
+      <label class="field" title="Where downloads go, unless a site rule says otherwise. Environment variables work here, for example %USERPROFILE%\Downloads on Windows or %HOME%/Downloads on Linux.">
+        <span class="label">Folder</span>
+        <span class="with-button"><input id="default-dir" type="text" spellcheck="false"><button id="browse-default" class="btn" type="button">Browse...</button></span>
       </label>
-      <div class="field">
-        <span class="label">Flags</span>
+      <div class="field top">
+        <span class="label" title="yt-dlp's options for every download. Site rules can add to them.">Flags</span>
         <div id="default-flags"></div>
       </div>
       <div class="field">
-        <span class="label">Download as</span>
+        <span class="label" title="For right-click, Reynard, Download as audio">As audio</span>
         <span class="inline-fields">
-          <label title="The format for right-click, Reynard, Download as audio">Audio
-            <select id="audio-format"><option value="mp3">mp3</option><option value="m4a">m4a</option><option value="opus">opus</option><option value="flac">flac</option><option value="best">best (original)</option></select></label>
-          <label title="Frames per second of GIFs">GIF <input id="gif-fps" type="number" min="1" max="60"> fps</label>
-          <label title="0 keeps the video's own size. GIFs are never scaled up."><input id="gif-width" type="number" min="0" max="4096"> px wide <span class="muted">(0 = original)</span></label>
-          <label class="check" title="Keep the downloaded video next to the GIF"><input id="gif-keep" type="checkbox"> keep the video</label>
+          <select id="audio-format" title="The format"><option value="mp3">mp3</option><option value="m4a">m4a</option><option value="opus">opus</option><option value="flac">flac</option><option value="best">best (original)</option></select>
         </span>
       </div>
       <div class="field">
-        <span class="label">File names</span>
+        <span class="label" title="For right-click, Reynard, Download as GIF">As GIF</span>
         <span class="inline-fields">
-          <label class="check" title="Adds the video's ID to the file name, like Title [fvfABNW44Ts].mp4. Switch it off for plain Title.mp4. A site rule can decide differently."><input id="include-id" type="checkbox"> Include the video ID <span class="muted">(Title [id].mp4)</span></label>
-          <label class="check" title="If a file with the same name is already in the folder, save the new one as Name (1).ext, Name (2).ext ... instead of skipping it."><input id="rename-existing" type="checkbox"> Rename if file exists <span class="muted">(Name (1).mp4)</span></label>
+          <label title="Frames per second"><input id="gif-fps" type="number" min="1" max="60"> fps</label>
+          <label title="0 keeps the video's own size. GIFs are never scaled up."><input id="gif-width" type="number" min="0" max="4096"> px wide</label>
+          <label title="Keep the downloaded video next to the GIF"><input id="gif-keep" type="checkbox"> Keep the video</label>
         </span>
-        <span id="id-note" class="muted" hidden>You wrote your own file name template (Advanced), so the video ID setting has no effect.</span>
       </div>
+    </section>
+
+    <section id="t-files" hidden>
       <div class="field">
-        <span class="label">Folder button</span>
+        <span class="label">Names</span>
         <span class="inline-fields">
-          <label class="check" title="The popup's Folder button shows the download in Yile (a file manager) instead of the system's: in a new tab of the Yile that's already open, or a new Yile window."><input id="use-yile" type="checkbox"> Show it in Yile</label>
+          <label title="Title [fvfABNW44Ts].mp4 instead of Title.mp4. A site rule can decide differently."><input id="include-id" type="checkbox"> With the video ID</label>
+          <label title="A file with that name is already there: save the new one as Name (1).ext, Name (2).ext ... instead of skipping it."><input id="rename-existing" type="checkbox"> Number them if taken</label>
+          <span id="id-note" class="muted" title="You wrote your own template below, so the video ID choice has no effect." hidden>(your template decides)</span>
+        </span>
+      </div>
+      <label class="field" title="yt-dlp's file name template, for names of your own making">
+        <span class="label">Template</span>
+        <input id="output-template" type="text" spellcheck="false">
+      </label>
+      <div class="field">
+        <span class="label" title="The Folder button in the popup">Folder button</span>
+        <span class="inline-fields">
+          <label title="Opens the folder in Yile (a file manager) instead of the system's: in a new tab of the Yile that's already open, or a new Yile window."><input id="use-yile" type="checkbox"> Show it in Yile</label>
           <span id="yile-note" class="muted"></span>
         </span>
       </div>
-      <details>
-        <summary>Advanced</summary>
-        <label class="field"><span class="label">yt-dlp program</span><input id="yt-dlp" type="text" spellcheck="false"></label>
-        <label class="field"><span class="label">ffmpeg folder</span><input id="ffmpeg-dir" type="text" spellcheck="false"></label>
-        <label class="field"><span class="label">File name template</span><input id="output-template" type="text" spellcheck="false"></label>
-        <p class="muted">Relative paths are relative to the Reynard folder.</p>
-      </details>
     </section>
 
-    <section>
-      <div class="section-head">
-        <h2>Sites</h2>
-        <button id="add-site" class="btn primary" type="button">Add site</button>
+    <section id="t-sites" hidden>
+      <div class="site-tools">
+        <input id="try" type="text" placeholder="Paste a link to see which rule it gets" spellcheck="false">
+        <button id="add-site" class="btn primary" type="button" title="The first rule that matches a link wins">Add site</button>
       </div>
-      <p class="muted">The first rule that matches a link wins. Several patterns per rule are fine, separated by commas or spaces. They match the whole link: <code>*</code> = anything, <code>?</code> = one character. A rule's flags are added on top of the default flags unless you untick "Start from the default flags".</p>
+      <div id="try-result" class="muted"></div>
       <div id="sites"></div>
-      <div id="no-sites" class="empty" hidden>No site rules yet. Everything goes to the default folder with the default flags.</div>
+      <div id="no-sites" class="empty" hidden>No site rules yet. A rule gives a site its own folder and flags.</div>
     </section>
 
-    <section class="card">
-      <h2>Try a link</h2>
-      <input id="try" type="text" placeholder="Paste a link to see which rule it would use" spellcheck="false">
-      <div id="try-result" class="muted"></div>
+    <section id="t-programs" hidden>
+      <label class="field" title="Relative paths are relative to the Reynard folder"><span class="label">yt-dlp</span><input id="yt-dlp" type="text" spellcheck="false"></label>
+      <label class="field" title="Relative paths are relative to the Reynard folder"><span class="label">ffmpeg folder</span><input id="ffmpeg-dir" type="text" spellcheck="false"></label>
+      <div class="field" title="You can edit it by hand too: your comments are kept when you save here.">
+        <span class="label">Settings file</span>
+        <span><code id="path">...</code></span>
+      </div>
     </section>
   </main>
 
-  <footer>
+  <footer hidden>
     <span id="dirty" class="muted"></span>
     <button id="revert" class="btn" type="button" disabled>Revert</button>
     <button id="save" class="btn primary" type="button" disabled>Save</button>
