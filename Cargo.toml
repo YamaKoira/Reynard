@@ -1,7 +1,9 @@
 [package]
 name = "reynard"
-version = "0.8.15"
+version = "0.8.16"
 edition = "2021"
+# File locks (std::fs::File::lock).
+rust-version = "1.89"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -317,7 +317,12 @@ pub fn apply(current: &str, new: &Settings) -> Result<String, String> {
 pub fn save(new: &Settings) -> Result<(), String> {
     check(new)?;
     let path = paths::settings_path();
-    let current = fs::read_to_string(&path).unwrap_or_else(|_| starter_file());
+    let current = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => starter_file(),
+        // It's there but can't be read right now: a fresh one written over it would lose your comments.
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
+    };
     let updated = apply(&current, new)?;
     // Never write something we couldn't read back.
     toml::from_str::<Settings>(&updated).map_err(|e| format!("internal error, nothing saved: {e}"))?;

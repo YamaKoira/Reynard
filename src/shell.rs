@@ -52,9 +52,11 @@ pub fn show_in_yile(yile: &Path, path: &Path) -> io::Result<()> {
 
 #[cfg(windows)]
 pub fn open(path: &Path) -> io::Result<()> {
-    // Explorer opens a file with whatever program is associated with it.
+    use std::os::windows::process::CommandExt;
+    // Explorer opens a file with whatever program is associated with it. Always in quotes: Explorer splits its
+    // command line at commas too, so "a,b.mp4" without them opens the Documents folder instead.
     let mut cmd = Command::new("explorer.exe");
-    cmd.arg(path);
+    cmd.raw_arg(format!("\"{}\"", path.display()));
     launch(cmd)
 }
 

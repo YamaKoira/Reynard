@@ -13,6 +13,9 @@ use std::process::{Command, Stdio};
 /// "reveal" always uses Yile.
 static FROM_YARN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// A download with more files than this is shown as one entry in the popups.
+const MANY_FILES: usize = 100;
+
 fn from_yarn() -> bool {
     FROM_YARN.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -27,7 +30,11 @@ pub fn run(yarn: bool) {
         if stdin.read_exact(&mut len_buf).is_err() {
             break; // Firefox closed the pipe
         }
-        let mut msg = vec![0u8; u32::from_ne_bytes(len_buf) as usize];
+        let len = u32::from_ne_bytes(len_buf) as usize;
+        if len > 64 << 20 {
+            break; // nothing the add-on sends comes near this: the line is out of step
+        }
+        let mut msg = vec![0u8; len];
         if stdin.read_exact(&mut msg).is_err() {
             break;
         }
@@ -63,15 +70,28 @@ fn handle(msg: &Value) -> Value {
                         "dir": started.job.dir,
                         "kind": started.job.kind
                     }),
-                    Err(e) => json!({"ok": false, "error": format!("could not start the download: {e}")}),
+                    Err(e) => {
+                        jobs::could_not_start(started.job.id, &e.to_string());
+                        json!({"ok": false, "error": format!("could not start the download: {e}")})
+                    }
                 },
             }
         }
         // Recent jobs, newest last. `now` comes from the same clock as the job
         // timestamps, so the extension can tell "finished 3 seconds ago".
         Some("jobs") => {
-            let all = jobs::list();
+            let mut all = jobs::list();
             let start = all.len().saturating_sub(30);
+            for j in &mut all[start..] {
+                // A whole channel: thousands of names would be more than the browser takes in one answer (1 MB), and
+                // more than anyone wants as cards. The last file stands for all of them.
+                if j.files.len() > MANY_FILES {
+                    if j.note.is_empty() {
+                        j.note = format!("{} files saved. This is the last one.", j.files.len());
+                    }
+                    j.files.clear();
+                }
+            }
             json!({"ok": true, "now": jobs::now(), "jobs": &all[start..]})
         }
         Some("kill") => match job_id(msg) {
@@ -82,7 +102,10 @@ fn handle(msg: &Value) -> Value {
             Err(e) => json!({"ok": false, "error": e}),
             Ok(started) => match spawn_runner(started.job.id) {
                 Ok(()) => json!({"ok": true, "id": started.job.id}),
-                Err(e) => json!({"ok": false, "error": format!("could not start the download: {e}")}),
+                Err(e) => {
+                        jobs::could_not_start(started.job.id, &e.to_string());
+                        json!({"ok": false, "error": format!("could not start the download: {e}")})
+                    }
             },
         },
         Some("clear") => json!({"ok": true, "removed": jobs::clear_finished()}),
@@ -254,6 +277,13 @@ fn keep_unsent_keys(incoming: &Value, new: &mut Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// make-release names the add-on's zip after the manifest, so the two numbers go up together.
+    #[test]
+    fn the_add_on_has_the_same_version() {
+        let manifest: serde_json::Value = serde_json::from_str(include_str!("../extension/manifest.json")).unwrap();
+        assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
+    }
 
     // None of these touch settings.toml or the job history: every message here is
     // answered (or refused) before anything is loaded or saved.

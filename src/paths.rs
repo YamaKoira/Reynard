@@ -139,7 +139,12 @@ pub fn resolve_dir(p: &str) -> PathBuf {
 pub fn log(msg: &str) {
     let dir = data_dir();
     let _ = fs::create_dir_all(&dir);
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join("reynard.log")) {
+    let path = dir.join("reynard.log");
+    // Kept from growing for good: past 1 MB the old one is set aside (replacing the one before it).
+    if fs::metadata(&path).is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = fs::rename(&path, dir.join("reynard.old.log"));
+    }
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
         let _ = writeln!(f, "{msg}");
     }
 }
