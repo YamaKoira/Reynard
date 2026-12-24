@@ -184,7 +184,7 @@ fn spawn_runner(id: u32) -> io::Result<()> {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    cmd.spawn().map(|_| ())
+    cmd.spawn().map(shell::reap)
 }
 
 fn job_id(msg: &Value) -> Option<u32> {

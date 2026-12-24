@@ -1,6 +1,6 @@
 [package]
 name = "reynard"
-version = "0.8.17"
+version = "0.8.18"
 edition = "2021"
 # File locks (std::fs::File::lock).
 rust-version = "1.89"

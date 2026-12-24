@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 /// don't disappear mid-handover.
 #[allow(unused_mut)]
 fn launch(mut cmd: Command) -> io::Result<()> {
+    // Our stdout is the line to the browser: a player that prints something must not end up in there.
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)]
     let mut child = {
         use std::os::windows::process::CommandExt;
@@ -39,10 +41,19 @@ fn launch(mut cmd: Command) -> io::Result<()> {
     while Instant::now() < deadline {
         match child.try_wait() {
             Ok(None) => thread::sleep(Duration::from_millis(50)),
-            _ => break,
+            _ => return Ok(()),
         }
     }
+    reap(child);
     Ok(())
+}
+
+/// Takes note when a program we started ends. Linux keeps the remains of one until then, and the browser can keep us
+/// running for days.
+pub fn reap(mut child: std::process::Child) {
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
 }
 
 /// "Folder" in Yile instead (`yile --tab <path>`): a file is selected in its folder.
@@ -76,8 +87,35 @@ pub fn open(path: &Path) -> io::Result<()> {
     launch(cmd)
 }
 
+/// Asks the desktop's own file manager to show the file, selected (Dolphin, Nautilus, Nemo...). False if there is
+/// none that can.
+#[cfg(not(windows))]
+fn show_in_file_manager(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let mut uri = String::from("file://");
+    for b in path.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(b) {
+            uri.push(*b as char);
+        } else {
+            uri += &format!("%{b:02X}");
+        }
+    }
+    Command::new("dbus-send")
+        .args(["--session", "--print-reply", "--reply-timeout=8000", "--dest=org.freedesktop.FileManager1"])
+        .args(["/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems"])
+        .args([format!("array:string:{uri}"), "string:".into()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 #[cfg(not(windows))]
 pub fn reveal(path: &Path) -> io::Result<()> {
+    if show_in_file_manager(path) {
+        return Ok(());
+    }
     let mut cmd = Command::new("xdg-open");
     cmd.arg(path.parent().unwrap_or(path));
     launch(cmd)
@@ -112,14 +150,17 @@ if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { Wr
     Ok(if path.is_empty() { None } else { Some(path.to_string()) })
 }
 
-/// Linux: whichever of zenity (GTK) or kdialog (KDE) is installed.
+/// Linux: whichever of zenity (GTK) or kdialog (KDE) is installed, the desktop's own first.
 #[cfg(not(windows))]
 pub fn pick_folder(start: &str) -> Result<Option<String>, String> {
     let start_dir = if Path::new(start).is_dir() { format!("{}/", start.trim_end_matches('/')) } else { String::new() };
-    let attempts: [(&str, Vec<String>); 2] = [
+    let mut attempts: [(&str, Vec<String>); 2] = [
         ("zenity", vec!["--file-selection".into(), "--directory".into(), "--title=Choose a folder".into(), format!("--filename={start_dir}")]),
         ("kdialog", vec!["--getexistingdirectory".into(), if start_dir.is_empty() { ".".into() } else { start_dir.clone() }]),
     ];
+    if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.to_uppercase().contains("KDE")) {
+        attempts.reverse();
+    }
     for (program, args) in attempts {
         match Command::new(program).args(&args).stdin(Stdio::null()).stderr(Stdio::null()).output() {
             Ok(out) if out.status.success() => {

@@ -41,10 +41,10 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/reynard/settings.toml"
 if [ ! -f dist-dev/settings.toml ] && [ -f "$cfg" ]; then cp "$cfg" dist-dev/settings.toml; fi
 
 echo "== Creating the dev add-on =="
-tools/make-dev-extension.sh dist-dev/extension "$DEV_EXT_ID" "$DEV_HOST"
+bash tools/make-dev-extension.sh dist-dev/extension "$DEV_EXT_ID" "$DEV_HOST"
 
 echo "== Creating the dev add-on for Chrome =="
-tools/make-chrome-extension.sh dist-dev/extension-chrome dev
+bash tools/make-chrome-extension.sh dist-dev/extension-chrome dev
 
 echo "== Registering the dev host with Firefox and the Chrome family =="
 write_host_manifest "$DEV_HOST" "Reynard native host (dev)" "$PWD/dist-dev/reynard" "$DEV_EXT_ID" "yarn-dev@yile-yamakoira"

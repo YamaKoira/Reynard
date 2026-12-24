@@ -55,7 +55,7 @@ else
     exit 1
 fi
 echo "== Chrome add-on =="
-tools/make-chrome-extension.sh release-out/extension-chrome release
+bash tools/make-chrome-extension.sh release-out/extension-chrome release
 # checksum, so people can verify the download
 (cd release-out && sha256sum reynard > SHA256SUMS.txt)
 

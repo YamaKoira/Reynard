@@ -69,7 +69,22 @@ fn linux_config_dir(xdg: Option<std::ffi::OsString>, home: Option<std::ffi::OsSt
 /// How the default download folder is *written* in settings: a variable, so no
 /// user name ends up in the file. Reynard expands it when it is used.
 pub fn default_download_setting() -> String {
-    if cfg!(windows) { r"%USERPROFILE%\Downloads".into() } else { "%HOME%/Downloads".into() }
+    if cfg!(windows) { r"%USERPROFILE%\Downloads".into() } else { format!("%HOME%/{}", linux_downloads()) }
+}
+
+/// Linux: what the download folder is called in the home folder. Desktops name it in your language ("Lataukset") and
+/// write that down in ~/.config/user-dirs.dirs.
+fn linux_downloads() -> String {
+    let config = env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
+    let file = config.or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).unwrap_or_default().join("user-dirs.dirs");
+    downloads_in(&fs::read_to_string(file).unwrap_or_default()).unwrap_or_else(|| "Downloads".into())
+}
+
+/// XDG_DOWNLOAD_DIR="$HOME/Lataukset" -> "Lataukset". None: not there, or not in the home folder.
+fn downloads_in(user_dirs: &str) -> Option<String> {
+    let line = user_dirs.lines().find_map(|l| l.trim().strip_prefix("XDG_DOWNLOAD_DIR="))?;
+    let name = line.trim().trim_matches('"').strip_prefix("$HOME/")?.trim_end_matches('/');
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 /// Expands %NAME% the way Windows does, on any OS. Names that don't exist are
@@ -108,7 +123,7 @@ pub fn default_download_dir() -> String {
         .or_else(|| env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_default();
-    home.join("Downloads").to_string_lossy().into_owned()
+    home.join(if cfg!(windows) { "Downloads".into() } else { linux_downloads() }).to_string_lossy().into_owned()
 }
 
 /// "bin\yt-dlp.exe" is relative to the Reynard folder, a bare name like
@@ -152,6 +167,15 @@ pub fn log(msg: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_download_folder_has_its_own_name_on_linux() {
+        let text = "# comment\nXDG_DESKTOP_DIR=\"$HOME/Työpöytä\"\nXDG_DOWNLOAD_DIR=\"$HOME/Lataukset\"\n";
+        assert_eq!(downloads_in(text).as_deref(), Some("Lataukset"));
+        assert_eq!(downloads_in("XDG_DOWNLOAD_DIR=\"$HOME/\""), None, "switched off: it points at the home folder");
+        assert_eq!(downloads_in("XDG_DOWNLOAD_DIR=\"/mnt/dl\""), None);
+        assert_eq!(downloads_in(""), None);
+    }
 
     #[test]
     fn portable_flag_moves_settings_next_to_the_exe() {

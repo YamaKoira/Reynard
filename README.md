@@ -8,7 +8,7 @@ Right-click anything in your browser and have it downloaded by [yt-dlp](https://
 - **Stays out of your way.** Nothing runs in the background while you're not downloading, and there is no tray icon.
 - **Everything in one folder.** No installer, no admin rights, and one clean uninstall.
 
-Windows and Arch Linux, with Firefox, or with Chrome, Edge, Brave or Chromium. (Other Linux distributions will probably work too, but only Arch is tested.)
+Windows and Arch Linux, with Firefox, or with Chrome, Edge, Brave or Chromium. The Linux side of recent versions is largely untested for now. (Other Linux distributions will probably work too.)
 
 **Firefox add-on, already signed: [Get it here](https://github.com/YamaKoira/Reynard/releases/tag/Release)**. It only adds the right-click menu and the fox; you still build and install Reynard itself (below), because the add-on can't download anything alone.
 
@@ -38,13 +38,13 @@ sudo pacman -S --needed rust curl ffmpeg deno
 
 (`rustup` instead of `rust` works too: `sudo pacman -S rustup && rustup default stable`.)
 
-1. In the project folder, run `./make-release.sh`. It builds the real `reynard` into `release-out/` together with `install.sh`, `uninstall.sh`, the add-on zips and a checksum file. It refuses to continue if the binary turns out to be a dev build.
+1. In the project folder, run `bash make-release.sh`. It builds the real `reynard` into `release-out/` together with `install.sh`, `uninstall.sh`, the add-on zips and a checksum file. It refuses to continue if the binary turns out to be a dev build.
 2. Run `cd release-out && ./install.sh`. It checks that curl, ffmpeg and Deno are installed (and prints the pacman command if not), puts Reynard in `~/.local/share/reynard`, downloads yt-dlp (the official standalone build, which the popup can update), and tells your browser where Reynard is with one small `.json` file per browser. No root needed.
 3. Add the **Reynard add-on** to your browser (see below), and pin the fox to the toolbar.
 
 Your settings are in `~/.config/reynard/settings.toml`. The *Browse...* button uses `zenity` or `kdialog` when one is installed (`sudo pacman -S zenity`); without them, type the folder path. Run `./install.sh` again to update Reynard, `./uninstall.sh` to remove it. Run the scripts from a terminal; double-clicking them in a file manager is not supported. Everything below applies to both systems; where it differs, it says so.
 
-To update: `git pull`, `./make-release.sh`, then `./install.sh` again.
+To update: `git pull`, `bash make-release.sh`, then `./install.sh` again.
 
 ### The add-on in Firefox
 
@@ -253,7 +253,7 @@ setup.bat       build and register the development copy (dist-dev\)
 
 ```
 sudo pacman -S --needed rust curl ffmpeg deno
-./setup.sh
+bash setup.sh
 ```
 
 (`rustup` instead of `rust` works too: `sudo pacman -S rustup && rustup default stable`.) `setup.sh` is the counterpart of `setup.bat`: it builds the same source into `dist-dev/` as a separate dev copy (host `io.reynard.host.dev`, add-on ID `reynard-dev@...`, its own settings and history), downloads yt-dlp, and registers the dev host in `~/.mozilla/native-messaging-hosts`. Test it exactly like on Windows: *Load Temporary Add-on* with `dist-dev/extension/manifest.json`, or from the terminal with `dist-dev/reynard download <url>`. An installed Reynard is not touched.
